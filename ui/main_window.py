@@ -4,13 +4,14 @@ Main window of the Social GIF Maker.
 Provides UI for video loading, trimming, text overlay, quality control, and GIF generation.
 """
 
+from html import escape
 import os
 import cv2
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QSlider, QSpinBox, QDoubleSpinBox, QComboBox, QCheckBox, QGroupBox,
     QFileDialog, QProgressBar, QScrollArea, QFrame, QColorDialog, QFontDialog,
-    QMessageBox, QLineEdit, QTextEdit
+    QMessageBox, QLineEdit, QTextEdit, QSizePolicy
 )
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap, QFont, QColor, QIcon
@@ -25,6 +26,30 @@ from logging_config import setup_logging
 import resources_rc
 
 logger = setup_logging()
+
+
+class ElidedLabel(QLabel):
+    """Keep both ends of a long filename visible without widening the panel."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.setTextFormat(Qt.PlainText)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setText(text)
+
+    def setText(self, text):
+        self._full_text = text
+        self.setAccessibleName(text)
+        self.setToolTip(f"<qt>{escape(text)}</qt>")
+        self._update_text()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._update_text()
+
+    def _update_text(self):
+        width = self.contentsRect().width()
+        super().setText(self.fontMetrics().elidedText(self._full_text, Qt.ElideMiddle, width))
 
 
 class MainWindow(QMainWindow):
@@ -106,7 +131,7 @@ class MainWindow(QMainWindow):
         video_layout = QVBoxLayout()
         self.btn_load = QPushButton("Load Video")
         self.btn_load.clicked.connect(self.load_video)
-        self.video_label = QLabel("No video selected")
+        self.video_label = ElidedLabel("No video selected")
         video_layout.addWidget(self.btn_load)
         video_layout.addWidget(self.video_label)
         video_group.setLayout(video_layout)
